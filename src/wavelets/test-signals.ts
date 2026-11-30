@@ -11,6 +11,11 @@ export function randomSignal(length: number, seed = 1): Float64Array {
   return x
 }
 
+/** `randomSignal` rounded to integers - for the integer 5/3 (`+ 0` turns -0 into 0, which `toEqual` tells apart) */
+export function integerSignal(length: number, seed = 1): Float64Array {
+  return randomSignal(length, seed).map((value) => Math.round(value) + 0)
+}
+
 /** samples of a polynomial c0 + c1·i + c2·i² + ... at i = 0 .. length-1 */
 export function polynomialSignal(length: number, coefficients: readonly number[]): Float64Array {
   const x = new Float64Array(length)

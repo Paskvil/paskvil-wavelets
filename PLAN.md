@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **milestone 1 done** (scaffold, the image asset, 1D Haar lifting + tests) - milestone 2 is next
+Status: **milestone 2 done** (all four families + integer 5/3, 2D pyramid, boundaries, reconstruction / moment tests) - milestone 3 is next
 
 ## goals
 
@@ -39,8 +39,9 @@ all via the **lifting scheme** - split into even/odd, then alternating _predict_
 
 boundaries - document the choice in the code:
 
-- CDF 5/3, 9/7: _whole-sample_ symmetric extension (`x[-1] = x[1]`, the edge sample not repeated) - periodic causes edge artifacts that would look like compression artifacts, and half-sample symmetric breaks perfect reconstruction for odd-length filters
-- D4: periodic - it's orthogonal, and symmetric extension doesn't give perfect reconstruction for it
+- the rule behind all of them: a lifting step corrects one half (even / odd) from the _other_ half only - that's what makes it invertible. so an extended sample must come from the other half too
+- CDF 5/3, 9/7: _whole-sample_ symmetric extension (`x[-1] = x[1]`, the edge sample not repeated) - periodic causes edge artifacts that would look like compression artifacts. half-sample (`x[N] = x[N-1]`) would take the very sample being corrected in that step - not invertible as a lifting step (checked: round-trip error ~15 on 8-bit data)
+- D4: periodic - keeps it exactly orthonormal. symmetric would still be invertible, but not orthonormal (~3% energy off), since D4's filters aren't symmetric
 - Haar: none needed - it works on disjoint pairs
 
 ## compression
@@ -110,3 +111,6 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 
 - the low-low band is not "tiny" at shallow levels (25% at 1 level) - forcing it (or the DCT DC terms) to be kept breaks a 0.5-10% budget, and unfairly
 - biorthogonal coefficients aren't comparable by raw magnitude across levels - weight by the synthesis basis norm
+- boundary extension in lifting: an extended sample must come from the other half (whole-sample mirror: even from even, odd from odd) - half-sample mirroring reads the sample being updated and breaks the round trip
+- the D4 lifting factorization starts with an update, not a predict - with the roles swapped the steps still invert perfectly (any lifting does), so only the constant-signal / energy tests caught it
+- lifting is invertible no matter the constants - a round-trip test can't catch a wrong coefficient, the vanishing-moment tests can
