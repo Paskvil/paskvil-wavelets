@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rgbImage } from '../image/rgb-image'
 import { formatPercent, keepFraction, keepPosition, KEEP_STEPS } from './controls'
+import { centreSquare } from './load-image'
 import {
   coefficientsToRgba,
   errorToRgba,
@@ -136,5 +137,16 @@ describe('groupByFrequency', () => {
     expect(edges(0, 4)).toBe(true)
     expect(edges(1, 1)).toBe(false)
     expect(edges(0, 0)).toBe(false)
+  })
+})
+
+describe('centreSquare', () => {
+  it.each([
+    [800, 600, { x: 100, y: 0, side: 600 }],
+    [600, 800, { x: 0, y: 100, side: 600 }],
+    [512, 512, { x: 0, y: 0, side: 512 }],
+    [801, 600, { x: 100, y: 0, side: 600 }],
+  ])('%i × %i -> %o', (width, height, expected) => {
+    expect(centreSquare(width, height)).toEqual(expected)
   })
 })

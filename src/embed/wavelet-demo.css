@@ -43,6 +43,7 @@
 }
 
 .views {
+  align-self: start;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -127,6 +128,7 @@ fieldset {
 }
 
 .chip span,
+.button,
 button {
   display: inline-block;
   padding: 0.2rem 0.45rem;
@@ -136,6 +138,7 @@ button {
 }
 
 .chip span:hover,
+.button:hover,
 button:hover {
   border-color: var(--text-dim);
 }
@@ -146,6 +149,7 @@ button:hover {
 }
 
 .chip input:focus-visible + span,
+.button:focus-within,
 button:focus-visible,
 input[type='range']:focus-visible {
   outline: 2px solid var(--gold);
@@ -160,8 +164,36 @@ button {
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.3rem;
+}
+
+/* the actions sit at the bottom of the panel */
+.actions {
   margin-top: auto;
+}
+
+/* the file input does its job invisibly - the label is the button */
+.button input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* "back to the parrots" only after an own image */
+:host(:not([own-image])) button[name='default-image'] {
+  display: none;
+}
+
+.message {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.message:empty {
+  display: none;
 }
 
 output {

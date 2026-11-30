@@ -33,6 +33,10 @@ export class WaveletDemoElement extends HTMLElement {
   private controls: DemoControls
   private original: RgbImage | null = null
   private updatePending = false
+  /** counts image loads - a slow load that's been overtaken by a newer one is dropped */
+  private loadGeneration = 0
+  private readonly fileInput: HTMLInputElement
+  private readonly message: HTMLElement
 
   constructor() {
     super()
@@ -45,20 +49,51 @@ export class WaveletDemoElement extends HTMLElement {
     this.dct = new Panel(requireElement(shadow, '[data-panel="dct"]'))
     this.controls = readControls(this.form)
     this.wavelet.setCaption(describeWavelet(this.controls))
+    this.fileInput = requireElement<HTMLInputElement>(shadow, 'input[name="image"]')
+    this.message = requireElement<HTMLElement>(shadow, '.message')
     this.form.addEventListener('input', this.onInput)
+    this.fileInput.addEventListener('change', this.onFileChosen)
+    requireElement(shadow, 'button[name="default-image"]').addEventListener(
+      'click',
+      this.onDefaultImage,
+    )
     requireElement(shadow, 'button[name="download"]').addEventListener('click', this.onDownload)
   }
 
   connectedCallback(): void {
-    if (this.original) return
-    loadImage(defaultImageUrl, IMAGE_SIZE)
-      .then((image) => {
-        this.original = image
-        this.scheduleUpdate()
-      })
-      .catch((error: unknown) => {
-        console.error('<wavelet-demo>: loading the image failed', error)
-      })
+    if (!this.original) void this.showImage(defaultImageUrl, false)
+  }
+
+  /** decodes and shows an image - the default (a URL) or the user's own (a file) */
+  private async showImage(source: string | Blob, own: boolean): Promise<void> {
+    const generation = ++this.loadGeneration
+    this.message.textContent = own ? 'reading the image…' : ''
+    try {
+      const image = await loadImage(source, IMAGE_SIZE)
+      if (generation !== this.loadGeneration) return
+      this.original = image
+      this.wavelet.reset()
+      this.dct.reset()
+      this.toggleAttribute('own-image', own)
+      this.message.textContent = ''
+      this.scheduleUpdate()
+    } catch (error: unknown) {
+      if (generation !== this.loadGeneration) return
+      console.error('<wavelet-demo>: loading the image failed', error)
+      this.message.textContent = own
+        ? 'couldn’t read that file - try a jpeg or png'
+        : 'loading the image failed'
+    }
+  }
+
+  private readonly onFileChosen = (): void => {
+    const file = this.fileInput.files?.[0]
+    if (file) void this.showImage(file, true)
+  }
+
+  private readonly onDefaultImage = (): void => {
+    this.fileInput.value = ''
+    void this.showImage(defaultImageUrl, false)
   }
 
   private readonly onInput = (): void => {

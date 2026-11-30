@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **milestone 5 done** (8×8 DCT side by side, download png) - milestone 6 (upload your own image) is next
+Status: **milestone 6 done** (your own image) - milestone 7 (maybe: entropy estimate) or 8 (docs) is next
 
 ## goals
 
@@ -22,7 +22,8 @@ Status: **milestone 5 done** (8×8 DCT side by side, download png) - milestone 6
 
 - default: Kodak test set image 23 (the parrots), a 512×512 crop picked by eye (`assets/kodim23-512.png`) - the Kodak set is released for unrestricted use. the commonly used "Lena" image is deliberately _not_ used
 - **always 512×512** (decided): 512 = 2^9, so every level count (1-6) divides it and no odd-length signal ever occurs - no odd-size code paths, no odd-size tests
-- "upload your own": decoded in the browser, shorter side resized to 512, center-cropped to 512×512, never leaves the page
+- "your own image": decoded in the browser, the centred square of the shorter side, scaled to 512×512, never leaves the page. a bad file shows a message and keeps the current image; "back to the parrots" returns to the default
+  - big photos are halved step by step on the way down - one big `drawImage` jump skips pixels (aliasing), and the false fine detail would be just what the demo measures. checked: 1px stripes come out as a flat average
 - colour: convert to YCbCr (the JPEG/JPEG 2000 transform) and transform each channel
   - **no chroma subsampling** (decided) - it keeps the code and the principle clean; real codecs' subsampling gets a note in the write-up instead
 
@@ -68,7 +69,7 @@ boundaries - document the choice in the code:
 - defaults: 9/7, 5 levels, 1% kept, the compressed view. the coefficient view has its own channel chips (y / cb / cr), hidden in the other views
 - coefficient view: log-scaled importance (`|c| · weight`), kept coefficients never darker than 40% (so every survivor shows), dropped ones dim in the rule colour, 1px lines between subbands
 - measured in Chrome: a keep-slider step ~110-150 ms (incl. the coefficient view), a family / levels change ~470 ms (the image dims meanwhile)
-- "compare with 8×8 dct (jpeg)" chip, off by default: a second image at the same budget and view, each with a caption and its own stats. while it's on the controls move under the images (a grid), so the two stay big; stacked in narrow embeds
+- "compare with 8×8 dct (jpeg)" chip, **off by default** (decided - it's an illustration, the wavelets are the main point): a second image at the same budget and view, each with a caption and its own stats. while it's on the controls move under the images (a grid), so the two stay big; stacked in narrow embeds
 - the DCT coefficient view groups the coefficients by frequency (every block's (u, v) into tile (u, v)): the DC terms form a thumbnail top left, 64 tiles comparable to the wavelet pyramid
 - "download png": the visible image(s) side by side, optionally ("with stats", on by default) with a strip per image - caption + settings, then the stats. filename names the settings, e.g. `wavelets-cdf97-5levels-1.0pct-compressed-vs-dct.png`
 - the default image is **inlined in the bundle** (decided, Vite `?inline` data URL, ~490 kB) - so the live demo on the project page is one `<script>` + the tag, no asset paths

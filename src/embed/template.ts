@@ -27,6 +27,9 @@ const CHANNEL_DESCRIPTIONS: Record<(typeof CHANNELS)[number], string> = {
   cr: 'red difference',
 }
 
+const UPLOAD_DESCRIPTION =
+  'any photo - its centred square is scaled to 512×512. it stays in your browser, nothing is uploaded anywhere'
+
 const COMPARE_DESCRIPTION =
   'JPEG’s 8×8 discrete cosine transform next to the wavelet - same coefficient budget, same rule'
 
@@ -83,11 +86,17 @@ export const TEMPLATE = `
         )}
       </div>
       <div class="actions">
+        <label class="button" title="${UPLOAD_DESCRIPTION}">
+          your own image
+          <input type="file" name="image" accept="image/*" />
+        </label>
+        <button type="button" name="default-image">back to the parrots</button>
         <button type="button" name="download">download png</button>
         <label class="chip">
           <input type="checkbox" name="png-with-stats" checked />
           <span>with stats</span>
         </label>
+        <p class="message" role="status"></p>
       </div>
     </form>
   </div>
