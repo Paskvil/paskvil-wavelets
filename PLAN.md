@@ -2,11 +2,11 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **planned** - nothing built yet, milestone 1 is next.
+Status: **milestone 1 done** (scaffold, the image asset, 1D Haar lifting + tests) - milestone 2 is next
 
 ## goals
 
-- show *why* wavelet compression works: most coefficients are near zero, drop them and the image barely changes - until it suddenly does
+- show _why_ wavelet compression works: most coefficients are near zero, drop them and the image barely changes - until it suddenly does
 - interactive: pick a wavelet family and how many coefficients to keep, see the result, the error and the coefficients live
 - compare with JPEG-style 8×8 DCT at the same coefficient budget - blocking vs blur/ringing, i.e. why JPEG 2000 exists
 - readable code over speed - loop-based lifting steps that map line by line onto the formulas; the code is part of the demo
@@ -14,40 +14,48 @@ Status: **planned** - nothing built yet, milestone 1 is next.
 
 ## non-goals (for now)
 
-- a real codec: no quantization tables, no entropy coding, no file format - "kept coefficients" is the budget, PSNR the measure (an entropy *estimate* may come later, see milestone 7)
+- a real codec: no quantization tables, no entropy coding, no file format - "kept coefficients" is the budget, PSNR the measure (an entropy _estimate_ may come later, see milestone 7)
 - WebGL/WebGPU - a 512×512 transform is milliseconds on the CPU
 - video, 3D, wavelet packets, denoising
 
 ## image
 
-- default: Kodak test set image 23 (the parrots), center crop 512×512 - the Kodak set is released for unrestricted use. the commonly used "Lena" image is deliberately *not* used
-- "upload your own": decoded in the browser, center-cropped and downscaled to 512×512 (or the largest size divisible by `2^levels`), never leaves the page
+- default: Kodak test set image 23 (the parrots), a 512×512 crop picked by eye (`assets/kodim23-512.png`) - the Kodak set is released for unrestricted use. the commonly used "Lena" image is deliberately _not_ used
+- **always 512×512** (decided): 512 = 2^9, so every level count (1-6) divides it and no odd-length signal ever occurs - no odd-size code paths, no odd-size tests
+- "upload your own": decoded in the browser, shorter side resized to 512, center-cropped to 512×512, never leaves the page
 - colour: convert to YCbCr (the JPEG/JPEG 2000 transform) and transform each channel
   - **no chroma subsampling** (decided) - it keeps the code and the principle clean; real codecs' subsampling gets a note in the write-up instead
 
 ## wavelets
 
-all via the **lifting scheme** - split into even/odd, then alternating *predict* (odd -= f(even)) and *update* (even += g(odd)) steps, then scaling. every step is a short explicit loop over a `Float32Array`, no slicing tricks
+all via the **lifting scheme** - split into even/odd, then alternating _predict_ (odd -= f(even)) and _update_ (even += g(odd)) steps, then scaling. every step is a short explicit loop over a `Float64Array`, no slicing tricks (`Float64` - same readability, and the float round trips come out at ~1e-12 instead of ~1e-5)
 
 - **Haar** - 1 predict + 1 update; the baseline, blocky at high compression
-- **CDF 5/3** (LeGall) - JPEG 2000 lossless; also as the integer-to-integer version (the successor of the integer Haar on the old wiki page)
+- **CDF 5/3** (LeGall) - JPEG 2000 lossless; also as the integer-to-integer version (the successor of the integer Haar on the old wiki page) - in code + tests (bit-exact round trip), as a UI chip still open
 - **CDF 9/7** - JPEG 2000 lossy; 2 predict + 2 update + scaling
 - **Daubechies D4** - orthogonal, for contrast with the biorthogonal CDF pair
 
 2D: separable, rows then columns, recursive on the low-low quadrant (Mallat pyramid), levels selectable (1-6)
 
-boundaries: symmetric extension for the CDF family (periodic causes edge artifacts that would look like compression artifacts), periodic for Haar/D4 - document the choice in the code
+boundaries - document the choice in the code:
+
+- CDF 5/3, 9/7: _whole-sample_ symmetric extension (`x[-1] = x[1]`, the edge sample not repeated) - periodic causes edge artifacts that would look like compression artifacts, and half-sample symmetric breaks perfect reconstruction for odd-length filters
+- D4: periodic - it's orthogonal, and symmetric extension doesn't give perfect reconstruction for it
+- Haar: none needed - it works on disjoint pairs
 
 ## compression
 
-- keep the top N% of coefficients by magnitude, across all subbands *and all three channels* (one global threshold, decided), zero the rest
+- keep the top N% of coefficients by magnitude, across all subbands _and all three channels_ (one global threshold, decided), zero the rest
   - per-band / per-channel budgets are rate allocation - an optimization on top, like subsampling, so left out
   - side effect worth showing: Cb/Cr carry little detail, so the global cutoff drops them first - a bit of what subsampling does, for free. show how the kept coefficients split between Y, Cb and Cr
-  - needs comparable scales: orthonormal wavelet scaling across levels, and YCbCr channels in the same 8-bit range (not strictly orthonormal, close enough - note it)
-  - the low-low band is always kept (it's tiny, and dropping it is not what compression does)
-  - with orthonormal scaling, magnitude = energy contribution, so "largest coefficients" is the right choice - the 9/7 and 5/3 scalings need a note (they're only near-orthogonal)
-- metrics: PSNR (on RGB, 8-bit), the kept count / ratio; SSIM maybe later
-- DCT side: 8×8 blocks, orthonormal DCT-II, same global top-N% rule over all blocks and channels - the fairest "same budget" comparison without inventing a quantizer
+  - **rank by energy contribution, not raw magnitude** (decided): `|c| · ‖synthesis basis function of c's subband‖`. for a biorthogonal transform that's exactly what dropping `c` costs in the reconstruction. the coefficients themselves are not rescaled
+    - Haar and D4 (orthonormal): the weight is 1 everywhere
+    - CDF 5/3 (incl. the integer version, which can't be rescaled by √2 without losing integers) and 9/7: one weight per (family, level, band), computed once by inverse-transforming a unit impulse - a nice small test too
+  - YCbCr: channels in the same 8-bit range; the inverse (BT.601) matrix's column norms are Y ≈ 1.73, Cb ≈ 1.81, Cr ≈ 1.57 - within ~15%, so one cutoff across channels is fair without weights (note it in the write-up)
+  - **no special cases for the low-low band or the DCT DC terms** (decided): level shift (subtract 128, as JPEG) and let the ranking decide, everything counts against the budget. "LL is tiny" only holds at deep levels - at 1 level it's 25% of the coefficients, at 3 levels 1.6%, and the 8×8 DC terms are always 1/64 ≈ 1.6%, more than a 0.5% budget
+  - live update: rank (sort) the weighted magnitudes once per transform; a slider move is then an index lookup + inverse transform
+- metrics: PSNR on RGB after rounding + clamping to 8-bit (what you actually see), the kept count / ratio; SSIM maybe later
+- DCT side: 8×8 blocks, orthonormal DCT-II (weight 1), same global top-N% rule over all blocks and channels, same level shift - the fairest "same budget" comparison without inventing a quantizer
 
 ## UI (`<wavelet-demo>`)
 
@@ -76,7 +84,7 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 
 ## tests that matter
 
-- perfect reconstruction: inverse(forward(x)) == x for every family, level count and odd/even sizes the UI allows (exact for integer 5/3)
+- perfect reconstruction: inverse(forward(x)) == x for every family and level count (exact for integer 5/3)
 - vanishing moments: Haar kills constants, 5/3 linear, 9/7 and D4 up to cubic/linear - a polynomial signal must give zero detail coefficients away from the boundaries
 - orthonormal families preserve energy (Parseval)
 - DCT round trip, and a constant block has one non-zero coefficient
@@ -84,6 +92,7 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 ## milestones
 
 1. scaffold (Vite, TS, Vitest, ESLint, Prettier), the Kodak crop as an asset, 1D Haar lifting + tests
+   - open for milestone 4: the image inlined in the bundle (~490 kB as base64) or loaded as a separate file next to it
 2. all four families in 1D, 2D pyramid, boundary handling, the reconstruction / moment tests
 3. compression + PSNR, YCbCr pipeline, a node script that writes sample PNGs for a sanity look
 4. `<wavelet-demo>` element: views, controls, live update
@@ -95,8 +104,9 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 ## docs
 
 - the demo + long write-up go on a project page (like bdpt)
-- the old wiki wavelets page becomes a **code walkthrough**: the steps (split, predict, update, 2D, threshold) as short snippets, each linking to the real code at a *tagged* commit (permalinks to `main` drift as lines move)
+- the old wiki wavelets page becomes a **code walkthrough**: the steps (split, predict, update, 2D, threshold) as short snippets, each linking to the real code at a _tagged_ commit (permalinks to `main` drift as lines move)
 
 ## gotchas (collected for the docs)
 
-- (none yet)
+- the low-low band is not "tiny" at shallow levels (25% at 1 level) - forcing it (or the DCT DC terms) to be kept breaks a 0.5-10% budget, and unfairly
+- biorthogonal coefficients aren't comparable by raw magnitude across levels - weight by the synthesis basis norm
