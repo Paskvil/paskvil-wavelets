@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **milestone 2 done** (all four families + integer 5/3, 2D pyramid, boundaries, reconstruction / moment tests) - milestone 3 is next
+Status: **milestone 3 done** (weighted global top-N, YCbCr, PSNR, `npm run samples`) - milestone 4 is next
 
 ## goals
 
@@ -55,6 +55,7 @@ boundaries - document the choice in the code:
   - YCbCr: channels in the same 8-bit range; the inverse (BT.601) matrix's column norms are Y ≈ 1.73, Cb ≈ 1.81, Cr ≈ 1.57 - within ~15%, so one cutoff across channels is fair without weights (note it in the write-up)
   - **no special cases for the low-low band or the DCT DC terms** (decided): level shift (subtract 128, as JPEG) and let the ranking decide, everything counts against the budget. "LL is tiny" only holds at deep levels - at 1 level it's 25% of the coefficients, at 3 levels 1.6%, and the 8×8 DC terms are always 1/64 ≈ 1.6%, more than a 0.5% budget
   - live update: rank (sort) the weighted magnitudes once per transform; a slider move is then an index lookup + inverse transform
+    - measured (Node, 512×512, 5 levels): analyze (transform + weights + sort) ~300 ms, reconstruct ~50 ms - main thread is fine, no workers
 - metrics: PSNR on RGB after rounding + clamping to 8-bit (what you actually see), the kept count / ratio; SSIM maybe later
 - DCT side: 8×8 blocks, orthonormal DCT-II (weight 1), same global top-N% rule over all blocks and channels, same level shift - the fairest "same budget" comparison without inventing a quantizer
 
@@ -114,3 +115,5 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 - boundary extension in lifting: an extended sample must come from the other half (whole-sample mirror: even from even, odd from odd) - half-sample mirroring reads the sample being updated and breaks the round trip
 - the D4 lifting factorization starts with an update, not a predict - with the roles swapped the steps still invert perfectly (any lifting does), so only the constant-signal / energy tests caught it
 - lifting is invertible no matter the constants - a round-trip test can't catch a wrong coefficient, the vanishing-moment tests can
+- the weights matter, measured on the parrots (5 levels): 5/3 ranked by raw magnitude loses 5-7 dB at 0.5-2% kept (23.8 vs 31.0 dB at 0.5%); 9/7 changes by < 0.01 dB, Haar / D4 not at all (weight 1)
+- full-range YCbCr isn't exactly 0..255: pure blue gives Cb = 255.5, pure red Cr = 255.5

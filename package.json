@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "samples": "node --import tsx scripts/samples/render.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
