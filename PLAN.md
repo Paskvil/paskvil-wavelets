@@ -31,7 +31,7 @@ Status: **milestone 1 done** (scaffold, the image asset, 1D Haar lifting + tests
 all via the **lifting scheme** - split into even/odd, then alternating _predict_ (odd -= f(even)) and _update_ (even += g(odd)) steps, then scaling. every step is a short explicit loop over a `Float64Array`, no slicing tricks (`Float64` - same readability, and the float round trips come out at ~1e-12 instead of ~1e-5)
 
 - **Haar** - 1 predict + 1 update; the baseline, blocky at high compression
-- **CDF 5/3** (LeGall) - JPEG 2000 lossless; also as the integer-to-integer version (the successor of the integer Haar on the old wiki page) - in code + tests (bit-exact round trip), as a UI chip still open
+- **CDF 5/3** (LeGall) - JPEG 2000 lossless; also as the integer-to-integer version (the successor of the integer Haar on the old wiki page) - in code + tests (bit-exact round trip) only, _not_ a UI chip (decided): after compression it looks the same as the float 5/3 (only rounding noise differs). its point is that integer coefficients can be stored losslessly, and with no entropy coding the demo can't show that - the write-up / walkthrough explains it instead (and the milestone 7 entropy estimate could show lossless bits per pixel)
 - **CDF 9/7** - JPEG 2000 lossy; 2 predict + 2 update + scaling
 - **Daubechies D4** - orthogonal, for contrast with the biorthogonal CDF pair
 
@@ -62,7 +62,8 @@ boundaries - document the choice in the code:
 - views: original / reconstructed / error (amplified, signed) / coefficients (subband pyramid, log-scaled magnitude, dropped coefficients greyed)
 - controls: family chips, levels, keep-% slider (log scale - the interesting range is 0.5-10%), wavelet vs DCT side by side
 - a plain `<form>` read in one go, like the bdpt demo - no framework
-- look follows the paskvil design system (see the README theming section once it exists)
+- look follows the paskvil design system (`paskvil-design`, installed pinned from GitHub) - theming via custom properties, listed in the README once it exists
+- the default image is **inlined in the bundle** (decided, Vite `?inline` data URL, ~490 kB) - so the live demo on the project page is one `<script>` + the tag, no asset paths
 
 ## architecture
 
@@ -92,7 +93,6 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 ## milestones
 
 1. scaffold (Vite, TS, Vitest, ESLint, Prettier), the Kodak crop as an asset, 1D Haar lifting + tests
-   - open for milestone 4: the image inlined in the bundle (~490 kB as base64) or loaded as a separate file next to it
 2. all four families in 1D, 2D pyramid, boundary handling, the reconstruction / moment tests
 3. compression + PSNR, YCbCr pipeline, a node script that writes sample PNGs for a sanity look
 4. `<wavelet-demo>` element: views, controls, live update
