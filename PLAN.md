@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **milestone 6 done** (your own image) - milestone 7 (maybe: entropy estimate) or 8 (docs) is next
+Status: **v1.0.0** - milestones 1-6 done, README written (milestone 8, repo side). the write-up (project page) and the wiki code walkthrough are next, in their own repos. milestone 7 deferred
 
 ## goals
 
@@ -23,6 +23,7 @@ Status: **milestone 6 done** (your own image) - milestone 7 (maybe: entropy esti
 - default: Kodak test set image 23 (the parrots), a 512×512 crop picked by eye (`assets/kodim23-512.png`) - the Kodak set is released for unrestricted use. the commonly used "Lena" image is deliberately _not_ used
 - **always 512×512** (decided): 512 = 2^9, so every level count (1-6) divides it and no odd-length signal ever occurs - no odd-size code paths, no odd-size tests
 - "your own image": decoded in the browser, the centred square of the shorter side, scaled to 512×512, never leaves the page. a bad file shows a message and keeps the current image; "back to the parrots" returns to the default
+  - no drag and drop (decided) - the button is enough
   - big photos are halved step by step on the way down - one big `drawImage` jump skips pixels (aliasing), and the false fine detail would be just what the demo measures. checked: 1px stripes come out as a flat average
 - colour: convert to YCbCr (the JPEG/JPEG 2000 transform) and transform each channel
   - **no chroma subsampling** (decided) - it keeps the code and the principle clean; real codecs' subsampling gets a note in the write-up instead
@@ -107,7 +108,7 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 4. `<wavelet-demo>` element: views, controls, live update
 5. DCT comparison side by side
 6. upload your own image
-7. maybe: entropy estimate (bits per pixel after uniform quantization) for a fairer "compression ratio"
+7. maybe, later: entropy estimate (bits per pixel after uniform quantization) for a fairer "compression ratio" - deferred (decided), not part of the first release
 8. docs: README, the write-up, the code walkthrough (see below)
 
 ## docs

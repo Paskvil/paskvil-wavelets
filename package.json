@@ -1,6 +1,6 @@
 {
   "name": "paskvil-wavelets",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "wavelet image compression demo for educational purposes",
   "private": true,
   "license": "BSD-2-Clause",
