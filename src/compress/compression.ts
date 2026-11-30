@@ -1,26 +1,23 @@
-// the whole wavelet pipeline, in two halves:
+// the whole compression pipeline, in two halves - the same for wavelets and the DCT:
 //
-//   analyze     (slow, once per image / wavelet / levels)
-//     RGB -> YCbCr -> level shift (-128) -> 2D wavelet transform per channel -> ranking
+//   analyze     (slow, once per image / transform)
+//     RGB -> YCbCr -> level shift (-128) -> 2D transform per channel -> ranking
 //   reconstruct (fast, once per budget - every move of the slider)
 //     keep the top N of the ranking -> inverse transform -> +128 -> RGB
 //
-// the level shift centres every channel on 0, as JPEG does. without it the LL band carries a
-// huge constant offset - always kept, so harmless for the result, but it would skew the
-// ranking (and the coefficient view) for no reason
+// the level shift centres every channel on 0, as JPEG does. without it the low-frequency
+// coefficients carry a huge constant offset - always kept, so harmless for the result, but it
+// would skew the ranking (and the coefficient view) for no reason
 
 import { fromYCbCr, toYCbCr } from '../image/color'
 import type { RgbImage } from '../image/rgb-image'
-import type { Wavelet } from '../wavelets/lifting'
-import { forward2d, inverse2d } from '../wavelets/pyramid'
 import { keepTop, keptPerChannel, rank, type WeightedCoefficients } from './threshold'
-import { weightMap } from './weights'
+import type { Transform2d } from './transforms'
 
-export interface WaveletAnalysis {
+export interface Analysis {
   readonly size: number
-  readonly wavelet: Wavelet
-  readonly levels: number
-  /** Y, Cb, Cr coefficients (Mallat layout) and the weights */
+  readonly transform: Transform2d
+  /** Y, Cb, Cr coefficients and the weights */
   readonly coefficients: WeightedCoefficients
   /** all coefficients of all three channels, most important first (see `rank`) */
   readonly order: Uint32Array
@@ -39,22 +36,20 @@ export interface Reconstruction {
   }
 }
 
-export function analyze(image: RgbImage, wavelet: Wavelet, levels: number): WaveletAnalysis {
+export function analyze(image: RgbImage, transform: Transform2d): Analysis {
   const planes = toYCbCr(image)
   const channels = [planes.y, planes.cb, planes.cr].map((plane) =>
-    forward2d(shifted(plane, -128), image.size, wavelet, levels),
+    transform.forward(shifted(plane, -128), image.size),
   )
-  const coefficients = { channels, weights: weightMap(wavelet, image.size, levels) }
-  return { size: image.size, wavelet, levels, coefficients, order: rank(coefficients) }
+  const coefficients = { channels, weights: transform.weights(image.size) }
+  return { size: image.size, transform, coefficients, order: rank(coefficients) }
 }
 
 /** the image rebuilt from only the `count` most important coefficients */
-export function reconstruct(analysis: WaveletAnalysis, count: number): Reconstruction {
-  const { size, wavelet, levels, coefficients, order } = analysis
+export function reconstruct(analysis: Analysis, count: number): Reconstruction {
+  const { size, transform, coefficients, order } = analysis
   const kept = keepTop(coefficients.channels, order, count)
-  const [y, cb, cr] = kept.map((channel) =>
-    shifted(inverse2d(channel, size, wavelet, levels), +128),
-  )
+  const [y, cb, cr] = kept.map((channel) => shifted(transform.inverse(channel, size), +128))
   const [keptY, keptCb, keptCr] = keptPerChannel(order, count, 3)
   return {
     image: fromYCbCr({ y, cb, cr }, size),
@@ -64,7 +59,7 @@ export function reconstruct(analysis: WaveletAnalysis, count: number): Reconstru
 }
 
 /** a budget as a fraction of all coefficients (0..1) -> a coefficient count */
-export function coefficientBudget(analysis: WaveletAnalysis, fraction: number): number {
+export function coefficientBudget(analysis: Analysis, fraction: number): number {
   return Math.round(fraction * analysis.order.length)
 }
 

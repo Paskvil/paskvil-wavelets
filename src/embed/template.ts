@@ -1,5 +1,6 @@
 import {
   CHANNELS,
+  DCT_CAPTION,
   ERROR_GAIN,
   FAMILY_NAMES,
   INITIAL_KEEP,
@@ -17,7 +18,7 @@ const VIEW_DESCRIPTIONS: Record<(typeof VIEWS)[number], string> = {
   compressed: 'rebuilt from the kept coefficients only',
   error: `compressed minus original, ×${ERROR_GAIN} - grey where they agree`,
   coefficients:
-    'the subband pyramid - brightness = how much a coefficient matters (log scale), dim = dropped',
+    'brightness = how much a coefficient matters (log scale), dim = dropped. the dct coefficients are grouped by frequency: all blocks’ DC terms top left',
 }
 
 const CHANNEL_DESCRIPTIONS: Record<(typeof CHANNELS)[number], string> = {
@@ -26,20 +27,25 @@ const CHANNEL_DESCRIPTIONS: Record<(typeof CHANNELS)[number], string> = {
   cr: 'red difference',
 }
 
+const COMPARE_DESCRIPTION =
+  'JPEG’s 8×8 discrete cosine transform next to the wavelet - same coefficient budget, same rule'
+
 /**
- * the element's markup: the image on the left, a plain `<form>` of controls on the right
+ * the element's markup: the image(s) on the left, a plain `<form>` of controls on the right -
+ * or under the images, when the DCT is shown next to the wavelet
  *
- * radios are real inputs (keyboard, screen readers, `FormData`), styled as chips
+ * radios and checkboxes are real inputs (keyboard, screen readers, `FormData`), styled as chips
  */
 export const TEMPLATE = `
   <div class="layout">
-    <div class="viewport">
-      <canvas width="${IMAGE_SIZE}" height="${IMAGE_SIZE}"></canvas>
-      <dl class="stats"></dl>
+    <div class="views">
+      ${panel('wavelet')}
+      ${panel('dct', DCT_CAPTION)}
     </div>
     <form class="controls">
       ${choices(
         'wavelet',
+        'radio',
         'family',
         Object.entries(FAMILY_NAMES).map(([value, name]) => [
           value,
@@ -56,14 +62,17 @@ export const TEMPLATE = `
         <span class="legend">keep <output name="keep-value">${formatPercent(INITIAL_KEEP)}</output> of the coefficients</span>
         <input type="range" name="keep" min="0" max="${KEEP_STEPS}" value="${keepPosition(INITIAL_KEEP)}" />
       </label>
+      ${choices('compare with', 'checkbox', 'compare', [['on', DCT_CAPTION, false, COMPARE_DESCRIPTION]])}
       ${choices(
         'show',
+        'radio',
         'view',
         VIEWS.map((view) => [view, view, view === 'compressed', VIEW_DESCRIPTIONS[view]]),
       )}
       <div class="channel">
         ${choices(
           'channel',
+          'radio',
           'channel',
           CHANNELS.map((channel) => [
             channel,
@@ -73,20 +82,40 @@ export const TEMPLATE = `
           ]),
         )}
       </div>
+      <div class="actions">
+        <button type="button" name="download">download png</button>
+        <label class="chip">
+          <input type="checkbox" name="png-with-stats" checked />
+          <span>with stats</span>
+        </label>
+      </div>
     </form>
   </div>
 `
 
-/** a group of radio chips - `[value, label, checked, hover description?]` per option */
+/** one image: a caption (shown when comparing), the canvas, the stats over its corner */
+function panel(name: string, caption = ''): string {
+  return `
+    <figure class="panel" data-panel="${name}">
+      <figcaption>${caption}</figcaption>
+      <div class="viewport">
+        <canvas width="${IMAGE_SIZE}" height="${IMAGE_SIZE}"></canvas>
+        <dl class="stats"></dl>
+      </div>
+    </figure>`
+}
+
+/** a group of chips of one field - `[value, label, checked, hover description?]` per option */
 function choices(
   legend: string,
+  type: 'radio' | 'checkbox',
   name: string,
   options: [value: string, label: string, checked: boolean, title?: string][],
 ): string {
   const chips = options.map(
     ([value, label, checked, title]) => `
       <label class="chip"${title ? ` title="${title}"` : ''}>
-        <input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''} />
+        <input type="${type}" name="${name}" value="${value}"${checked ? ' checked' : ''} />
         <span>${label}</span>
       </label>`,
   )

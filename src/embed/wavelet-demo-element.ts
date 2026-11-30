@@ -1,37 +1,37 @@
 import tokens from 'paskvil-design/tokens.css?inline'
 import defaultImageUrl from '../../assets/kodim23-512.png?inline'
-import {
-  analyze,
-  coefficientBudget,
-  reconstruct,
-  type Reconstruction,
-  type WaveletAnalysis,
-} from '../compress/wavelet-compression'
-import { psnr } from '../image/psnr'
+import { dctTransform, waveletTransform, type Transform2d } from '../compress/transforms'
 import type { RgbImage } from '../image/rgb-image'
 import { WAVELETS } from '../wavelets/families'
-import { CHANNELS, ERROR_GAIN, formatPercent, readControls, type DemoControls } from './controls'
+import {
+  DCT_CAPTION,
+  describeWavelet,
+  formatPercent,
+  readControls,
+  snapshotFilename,
+  type DemoControls,
+} from './controls'
+import { composeSnapshot, downloadPng, type SnapshotStyle } from './download'
 import { loadImage } from './load-image'
+import { Panel, requireElement } from './panel'
 import { IMAGE_SIZE, TEMPLATE } from './template'
-import { coefficientsToRgba, errorToRgba, rgbToRgba, type CoefficientPalette } from './views'
+import type { CoefficientPalette } from './views'
 import styles from './wavelet-demo.css?inline'
 
 /**
- * `<wavelet-demo>` - the embeddable demo: the image on the left, controls on the right
+ * `<wavelet-demo>` - the embeddable demo: the wavelet's image, optionally JPEG's 8×8 DCT next
+ * to it, and the controls
  *
  * two speeds: a new wavelet or level count re-runs the analysis (transform + ranking, a few
  * hundred ms), a new budget or view only reconstructs / redraws (tens of ms) - so the keep
  * slider updates live while dragging
  */
 export class WaveletDemoElement extends HTMLElement {
-  readonly canvas: HTMLCanvasElement
   readonly form: HTMLFormElement
-  private readonly statsList: HTMLElement
+  readonly wavelet: Panel
+  readonly dct: Panel
   private controls: DemoControls
   private original: RgbImage | null = null
-  private analysis: WaveletAnalysis | null = null
-  private reconstruction: Reconstruction | null = null
-  private reconstructedCount = -1
   private updatePending = false
 
   constructor() {
@@ -40,11 +40,13 @@ export class WaveletDemoElement extends HTMLElement {
     shadow.adoptedStyleSheets = [sheet(tokens.replace(':root', ':host')), sheet(styles)]
     shadow.innerHTML = TEMPLATE
 
-    this.canvas = requireElement<HTMLCanvasElement>(shadow, 'canvas')
     this.form = requireElement<HTMLFormElement>(shadow, 'form')
-    this.statsList = requireElement<HTMLElement>(shadow, '.stats')
+    this.wavelet = new Panel(requireElement(shadow, '[data-panel="wavelet"]'))
+    this.dct = new Panel(requireElement(shadow, '[data-panel="dct"]'))
     this.controls = readControls(this.form)
+    this.wavelet.setCaption(describeWavelet(this.controls))
     this.form.addEventListener('input', this.onInput)
+    requireElement(shadow, 'button[name="download"]').addEventListener('click', this.onDownload)
   }
 
   connectedCallback(): void {
@@ -63,15 +65,27 @@ export class WaveletDemoElement extends HTMLElement {
     this.controls = readControls(this.form)
     setOutput(this.form, 'levels-value', String(this.controls.levels))
     setOutput(this.form, 'keep-value', formatPercent(this.controls.keep))
+    this.wavelet.setCaption(describeWavelet(this.controls))
     this.scheduleUpdate()
+  }
+
+  /** the panels on screen, each with its transform - the DCT only when comparing */
+  private activePanels(): [Panel, Transform2d][] {
+    const { family, levels, compare } = this.controls
+    const panels: [Panel, Transform2d][] = [
+      [this.wavelet, waveletTransform(WAVELETS[family], levels)],
+    ]
+    if (compare) panels.push([this.dct, dctTransform])
+    return panels
   }
 
   /** at most one update per frame - slider input comes faster than that */
   private scheduleUpdate(): void {
     if (this.updatePending) return
     this.updatePending = true
-    if (this.needsAnalysis()) {
-      // a slow step ahead: dim the image first, and let that paint before blocking
+    const slow = this.activePanels().some(([panel, transform]) => panel.needsAnalysis(transform))
+    if (slow) {
+      // a slow step ahead: dim the images first, and let that paint before blocking
       this.toggleAttribute('busy', true)
       requestAnimationFrame(() => setTimeout(this.update, 0))
     } else {
@@ -79,98 +93,33 @@ export class WaveletDemoElement extends HTMLElement {
     }
   }
 
-  private needsAnalysis(): boolean {
-    const { family, levels } = this.controls
-    return this.analysis?.wavelet !== WAVELETS[family] || this.analysis.levels !== levels
-  }
-
   private readonly update = (): void => {
     this.updatePending = false
-    if (!this.original) return
-    const { family, levels, keep } = this.controls
-
-    if (this.needsAnalysis()) {
-      this.analysis = analyze(this.original, WAVELETS[family], levels)
-      this.reconstructedCount = -1
-      this.toggleAttribute('busy', false)
+    const original = this.original
+    if (!original) return
+    const { keep, view, channel } = this.controls
+    const palette = this.palette()
+    for (const [panel, transform] of this.activePanels()) {
+      panel.update(original, transform, keep)
+      panel.draw(original, view, channel, palette)
     }
-    const analysis = this.analysis
-    if (!analysis) return
-
-    const count = coefficientBudget(analysis, keep)
-    if (count !== this.reconstructedCount) {
-      this.reconstruction = reconstruct(analysis, count)
-      this.reconstructedCount = count
-    }
-    this.draw()
+    this.toggleAttribute('busy', false)
   }
 
-  private draw(): void {
-    const { original, analysis, reconstruction } = this
-    if (!original || !analysis || !reconstruction) return
-    const context = this.canvas.getContext('2d')
-    if (!context) return
-
-    let rgba: Uint8ClampedArray
-    switch (this.controls.view) {
-      case 'original':
-        rgba = rgbToRgba(original)
-        break
-      case 'compressed':
-        rgba = rgbToRgba(reconstruction.image)
-        break
-      case 'error':
-        rgba = errorToRgba(original, reconstruction.image, ERROR_GAIN)
-        break
-      case 'coefficients': {
-        const channel = CHANNELS.indexOf(this.controls.channel)
-        rgba = coefficientsToRgba(
-          analysis.coefficients.channels[channel],
-          analysis.coefficients.weights,
-          reconstruction.keptCoefficients[channel],
-          IMAGE_SIZE,
-          analysis.levels,
-          this.palette(),
-        )
-        break
-      }
-    }
-    context.putImageData(new ImageData(rgba as Uint8ClampedArray<ArrayBuffer>, IMAGE_SIZE), 0, 0)
-    this.showStats(psnr(original, reconstruction.image), reconstruction, analysis)
-  }
-
-  private showStats(quality: number, reconstruction: Reconstruction, analysis: WaveletAnalysis) {
-    const { total, y, cb, cr } = reconstruction.kept
-    const share = (n: number) => (total > 0 ? Math.round((100 * n) / total) : 0)
-    const stats: [label: string, value: string, title: string][] = [
-      [
-        'psnr',
-        Number.isFinite(quality) ? `${quality.toFixed(2)} dB` : '∞ (exact)',
-        'peak signal-to-noise ratio, on 8-bit RGB - higher is better',
-      ],
-      [
-        'kept',
-        `${total.toLocaleString('en')} of ${analysis.order.length.toLocaleString('en')}`,
-        'coefficients kept, over all three channels',
-      ],
-      [
-        'y/cb/cr',
-        `${share(y)}/${share(cb)}/${share(cr)}%`,
-        'how the kept coefficients split between brightness and the two colour channels',
-      ],
-    ]
-    this.statsList.replaceChildren(
-      ...stats.map(([label, value, title]) => {
-        const row = document.createElement('div')
-        row.title = title
-        const term = document.createElement('dt')
-        term.textContent = label
-        const definition = document.createElement('dd')
-        definition.textContent = value
-        row.append(term, definition)
-        return row
-      }),
-    )
+  private readonly onDownload = (): void => {
+    const original = this.original
+    if (!original) return
+    const settings = `keep ${formatPercent(this.controls.keep)} · ${this.controls.view}`
+    const parts = this.activePanels().map(([panel, transform]) => {
+      const caption = transform.kind === 'wavelet' ? describeWavelet(this.controls) : DCT_CAPTION
+      const stats = panel
+        .stats(original)
+        .map(([label, value]) => `${label} ${value}`)
+        .join(' · ')
+      return { canvas: panel.canvas, lines: [`${caption} · ${settings}`, stats] }
+    })
+    const snapshot = composeSnapshot(parts, this.controls.pngWithStats, this.snapshotStyle())
+    downloadPng(snapshot, snapshotFilename(this.controls))
   }
 
   /** the coefficient view's colours, from the theme tokens */
@@ -183,6 +132,17 @@ export class WaveletDemoElement extends HTMLElement {
       kept: token('text-strong', [224, 231, 245]),
       dropped: token('rule', [22, 50, 74]),
       rule: token('text-dim', [102, 128, 191]),
+    }
+  }
+
+  private snapshotStyle(): SnapshotStyle {
+    const style = getComputedStyle(this)
+    const token = (name: string) => style.getPropertyValue(`--${name}`).trim()
+    return {
+      background: token('prussian-deep'),
+      text: token('text-strong'),
+      textDim: token('text-dim'),
+      font: token('mono'),
     }
   }
 }
@@ -205,10 +165,4 @@ export function parseHex(colour: string): number[] | null {
   const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour)
   if (long) return long.slice(1).map((pair) => parseInt(pair, 16))
   return null
-}
-
-function requireElement<T extends Element>(root: ParentNode, selector: string): T {
-  const element = root.querySelector<T>(selector)
-  if (!element) throw new Error(`<wavelet-demo>: missing ${selector} in template`)
-  return element
 }

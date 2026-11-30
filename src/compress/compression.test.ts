@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { psnr } from '../image/psnr'
 import { rgbImage, type RgbImage } from '../image/rgb-image'
 import { WAVELETS } from '../wavelets/families'
-import { analyze, coefficientBudget, reconstruct } from './wavelet-compression'
+import { analyze, coefficientBudget, reconstruct } from './compression'
+import { dctTransform, waveletTransform, type Transform2d } from './transforms'
 
 /** a 64×64 test picture: smooth colour gradients, a sharp-edged disc, and some fine stripes */
 function testImage(): RgbImage {
@@ -21,11 +22,17 @@ function testImage(): RgbImage {
   return rgbImage(size, rgb)
 }
 
-const LOSSY = ['haar', 'cdf53', 'cdf97', 'd4']
+const TRANSFORMS: [string, Transform2d][] = [
+  ...['haar', 'cdf53', 'cdf97', 'd4'].map((name): [string, Transform2d] => [
+    name,
+    waveletTransform(WAVELETS[name], 3),
+  ]),
+  ['dct', dctTransform],
+]
 
-describe.each(LOSSY)('%s', (name) => {
+describe.each(TRANSFORMS)('%s', (_name, transform) => {
   const image = testImage()
-  const analysis = analyze(image, WAVELETS[name], 3)
+  const analysis = analyze(image, transform)
 
   it('reconstructs the image exactly from all coefficients', () => {
     const all = reconstruct(analysis, analysis.order.length)

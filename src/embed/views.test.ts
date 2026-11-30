@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { rgbImage } from '../image/rgb-image'
 import { formatPercent, keepFraction, keepPosition, KEEP_STEPS } from './controls'
-import { coefficientsToRgba, errorToRgba, rgbToRgba } from './views'
+import {
+  coefficientsToRgba,
+  errorToRgba,
+  frequencyTileEdges,
+  groupByFrequency,
+  pyramidEdges,
+  rgbToRgba,
+} from './views'
 
 describe('the keep slider', () => {
   it('spans 0.1% to 100%', () => {
@@ -61,7 +68,15 @@ describe('views', () => {
     coefficients[15] = 100 // HH corner, dropped
     const kept = new Float64Array(16)
     kept[0] = 100
-    const rgba = coefficientsToRgba(coefficients, new Float64Array(16).fill(1), kept, 4, 1, palette)
+    const edges = pyramidEdges(4, 1)
+    const rgba = coefficientsToRgba(
+      coefficients,
+      new Float64Array(16).fill(1),
+      kept,
+      4,
+      edges,
+      palette,
+    )
     const pixel = (x: number, y: number) => [...rgba.slice(4 * (y * 4 + x), 4 * (y * 4 + x) + 3)]
 
     it('shows the largest kept coefficient in the kept colour', () => {
@@ -76,7 +91,7 @@ describe('views', () => {
       const tiny = new Float64Array(16)
       tiny[0] = 100
       tiny[5] = 0.001 // kept, but next to nothing
-      const image = coefficientsToRgba(tiny, new Float64Array(16).fill(1), tiny, 4, 1, palette)
+      const image = coefficientsToRgba(tiny, new Float64Array(16).fill(1), tiny, 4, edges, palette)
       expect(image[4 * 5]).toBeGreaterThanOrEqual(0.4 * 200 - 1)
     })
 
@@ -88,5 +103,38 @@ describe('views', () => {
       expect(pixel(2, 0)).toEqual([9, 9, 9])
       expect(pixel(0, 2)).toEqual([9, 9, 9])
     })
+  })
+})
+
+describe('groupByFrequency', () => {
+  // 16×16 = 2×2 blocks of 8×8 -> 64 tiles of 2×2
+  const size = 16
+  const coefficients = new Float64Array(size * size)
+  for (let i = 0; i < coefficients.length; i++) coefficients[i] = i
+
+  it('puts every DC term into the top-left tile, in block order', () => {
+    const grouped = groupByFrequency(coefficients, size)
+    // the DC terms sit at (0, 0), (8, 0), (0, 8), (8, 8)
+    expect([grouped[0], grouped[1], grouped[size], grouped[size + 1]]).toEqual([
+      0,
+      8,
+      8 * size,
+      8 * size + 8,
+    ])
+  })
+
+  it('puts block coefficient (u, v) into tile (u, v)', () => {
+    const grouped = groupByFrequency(coefficients, size)
+    // block (1, 0), coefficient (u, v) = (3, 5): stored at (8 + 3, 5)
+    // tile (3, 5) starts at (6, 10), block (1, 0) is offset (1, 0) inside it
+    expect(grouped[10 * size + 7]).toBe(5 * size + 11)
+  })
+
+  it('draws lines between the tiles', () => {
+    const edges = frequencyTileEdges(size)
+    expect(edges(2, 0)).toBe(true)
+    expect(edges(0, 4)).toBe(true)
+    expect(edges(1, 1)).toBe(false)
+    expect(edges(0, 0)).toBe(false)
   })
 })

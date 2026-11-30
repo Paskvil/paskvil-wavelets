@@ -36,7 +36,22 @@ export function keepPosition(fraction: number): number {
   return Math.round((KEEP_STEPS * Math.log10(fraction / KEEP_MIN)) / 3)
 }
 
-/** 0.001 -> "0.1%", 0.0234 -> "2.3%", 0.5 -> "50%" */
+/** what's shown, in words - the caption of the wavelet image and the downloaded PNG's strip */
+export function describeWavelet(controls: DemoControls): string {
+  return `${FAMILY_NAMES[controls.family].short} wavelet, ${controls.levels} levels`
+}
+
+export const DCT_CAPTION = '8×8 dct (jpeg)'
+
+/** e.g. `wavelets-cdf97-5levels-1.0pct-compressed-vs-dct.png` */
+export function snapshotFilename(controls: DemoControls): string {
+  const keep = formatPercent(controls.keep).replace('%', 'pct')
+  const view = controls.view === 'coefficients' ? `coefficients-${controls.channel}` : controls.view
+  const compare = controls.compare ? '-vs-dct' : ''
+  return `wavelets-${controls.family}-${controls.levels}levels-${keep}-${view}${compare}.png`
+}
+
+/** 0.001 -> "0.10%", 0.0234 -> "2.3%", 0.5 -> "50%" */
 export function formatPercent(fraction: number): string {
   const percent = 100 * fraction
   if (percent >= 10) return `${Math.round(percent)}%`
@@ -52,6 +67,10 @@ export interface DemoControls {
   view: View
   /** which channel the coefficient view shows */
   channel: Channel
+  /** show the 8×8 DCT next to the wavelet, at the same budget */
+  compare: boolean
+  /** add a strip with the settings and stats under the downloaded PNG */
+  pngWithStats: boolean
 }
 
 export const INITIAL_KEEP = 0.01
@@ -65,6 +84,8 @@ export function readControls(form: HTMLFormElement): DemoControls {
     keep: keepFraction(Number(data.get('keep'))),
     view: oneOf(data.get('view'), VIEWS),
     channel: oneOf(data.get('channel'), CHANNELS),
+    compare: data.has('compare'),
+    pngWithStats: data.has('png-with-stats'),
   }
 }
 

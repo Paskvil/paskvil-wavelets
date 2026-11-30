@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **milestone 4 done** (`<wavelet-demo>`: views, controls, live update) - milestone 5 (DCT side by side) is next
+Status: **milestone 5 done** (8×8 DCT side by side, download png) - milestone 6 (upload your own image) is next
 
 ## goals
 
@@ -68,6 +68,9 @@ boundaries - document the choice in the code:
 - defaults: 9/7, 5 levels, 1% kept, the compressed view. the coefficient view has its own channel chips (y / cb / cr), hidden in the other views
 - coefficient view: log-scaled importance (`|c| · weight`), kept coefficients never darker than 40% (so every survivor shows), dropped ones dim in the rule colour, 1px lines between subbands
 - measured in Chrome: a keep-slider step ~110-150 ms (incl. the coefficient view), a family / levels change ~470 ms (the image dims meanwhile)
+- "compare with 8×8 dct (jpeg)" chip, off by default: a second image at the same budget and view, each with a caption and its own stats. while it's on the controls move under the images (a grid), so the two stay big; stacked in narrow embeds
+- the DCT coefficient view groups the coefficients by frequency (every block's (u, v) into tile (u, v)): the DC terms form a thumbnail top left, 64 tiles comparable to the wavelet pyramid
+- "download png": the visible image(s) side by side, optionally ("with stats", on by default) with a strip per image - caption + settings, then the stats. filename names the settings, e.g. `wavelets-cdf97-5levels-1.0pct-compressed-vs-dct.png`
 - the default image is **inlined in the bundle** (decided, Vite `?inline` data URL, ~490 kB) - so the live demo on the project page is one `<script>` + the tag, no asset paths
 
 ## architecture
@@ -120,3 +123,4 @@ TypeScript (strict), Vite (dev + library build), Vitest, ESLint + Prettier - sam
 - lifting is invertible no matter the constants - a round-trip test can't catch a wrong coefficient, the vanishing-moment tests can
 - the weights matter, measured on the parrots (5 levels): 5/3 ranked by raw magnitude loses 5-7 dB at 0.5-2% kept (23.8 vs 31.0 dB at 0.5%); 9/7 changes by < 0.01 dB, Haar / D4 not at all (weight 1)
 - full-range YCbCr isn't exactly 0..255: pure blue gives Cb = 255.5, pure red Cr = 255.5
+- the DCT below ~1.6% kept: a block's DC term alone is 1/64 of its coefficients, so some blocks lose even that and go flat grey - and where Cb / Cr's DC goes, the colour goes wrong (20.6 dB at 0.5%, vs 31.4 for 9/7). at 1-2% Cb and Cr take ~25% each, one DC per block each. measured on the parrots (PSNR, keep 0.5 / 1 / 2 / 5 / 10%): dct 20.6 / 26.7 / 33.4 / 40.0 / 44.1 - 9/7 31.4 / 34.2 / 37.4 / 41.8 / 45.2

@@ -2,6 +2,7 @@
 // it's testable in Node
 
 import { bandOf } from '../compress/weights'
+import { BLOCK } from '../dct/dct'
 import type { RgbImage } from '../image/rgb-image'
 
 /** colours of the coefficient view, as [r, g, b] - set from the theme by the element */
@@ -65,7 +66,7 @@ export function coefficientsToRgba(
   weights: Float64Array,
   kept: Float64Array,
   size: number,
-  levels: number,
+  isEdge: (x: number, y: number) => boolean,
   palette: CoefficientPalette,
 ): Uint8ClampedArray {
   const importance = new Float64Array(coefficients.length)
@@ -81,7 +82,7 @@ export function coefficientsToRgba(
     for (let x = 0; x < size; x++) {
       const i = y * size + x
       const brightness = scale > 0 ? Math.log1p(importance[i]) / scale : 0
-      const colour = onBandEdge(x, y, size, levels)
+      const colour = isEdge(x, y)
         ? palette.rule
         : kept[i] !== 0
           ? mix(palette.background, palette.kept, KEPT_FLOOR + (1 - KEPT_FLOOR) * brightness)
@@ -95,12 +96,41 @@ export function coefficientsToRgba(
   return rgba
 }
 
-/** the first row / column of every detail band - drawn over, so the layout is visible */
-function onBandEdge(x: number, y: number, size: number, levels: number): boolean {
-  const { level, band } = bandOf(x, y, size, levels)
-  if (band === 'LL') return false
-  const half = size / 2 ** level
-  return (x === half && y < 2 * half) || (y === half && x < 2 * half)
+/** the subband edges of a wavelet pyramid: the first row / column of every detail band */
+export function pyramidEdges(size: number, levels: number): (x: number, y: number) => boolean {
+  return (x, y) => {
+    const { level, band } = bandOf(x, y, size, levels)
+    if (band === 'LL') return false
+    const half = size / 2 ** level
+    return (x === half && y < 2 * half) || (y === half && x < 2 * half)
+  }
+}
+
+/** the tile edges of regrouped DCT coefficients (see `groupByFrequency`) */
+export function frequencyTileEdges(size: number): (x: number, y: number) => boolean {
+  const tile = size / BLOCK
+  return (x, y) => (x > 0 && x % tile === 0) || (y > 0 && y % tile === 0)
+}
+
+/**
+ * DCT coefficients rearranged for viewing: stored block by block, they'd look like a grid of
+ * dots. grouped by frequency instead - every block's (u, v) coefficient into tile (u, v) - the
+ * DC terms form a small copy of the image (top left) and the other 63 tiles show where each
+ * cosine pattern is needed: 64 "subbands", comparable to the wavelet pyramid
+ */
+export function groupByFrequency(coefficients: Float64Array, size: number): Float64Array {
+  const tile = size / BLOCK
+  const out = new Float64Array(coefficients.length)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x % BLOCK
+      const v = y % BLOCK
+      const blockX = Math.floor(x / BLOCK)
+      const blockY = Math.floor(y / BLOCK)
+      out[(v * tile + blockY) * size + u * tile + blockX] = coefficients[y * size + x]
+    }
+  }
+  return out
 }
 
 function mix(from: readonly number[], to: readonly number[], t: number): readonly number[] {
