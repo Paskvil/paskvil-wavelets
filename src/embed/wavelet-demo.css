@@ -1,0 +1,153 @@
+/*
+ * the look follows paskvil-design: its tokens (--gold, --rule, --text, ...) are set as :host
+ * defaults by the element, from the package's tokens.css. a host page can override any of
+ * them on the element - page styles win over :host rules. fonts aren't bundled: if the page
+ * has loaded them they're used, otherwise the fallbacks are
+ */
+:host {
+  display: block;
+  container-type: inline-size;
+  border: 1px solid var(--rule);
+  background: var(--prussian-deep);
+  color: var(--text);
+  font: 400 0.8125rem/1.5 var(--mono);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16.5rem;
+}
+
+/* narrow embeds - controls go under the image */
+@container (max-width: 36rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+.viewport {
+  position: relative;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* controls */
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  border-left: 1px solid var(--rule);
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  display: block;
+  padding: 0;
+  margin-bottom: 0.4rem;
+  color: var(--text-dim);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+/* the input stays in the page for keyboard and screen readers, just invisible */
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chip span {
+  display: inline-block;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--rule);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chip span:hover {
+  border-color: var(--text-dim);
+}
+
+.chip input:checked + span {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.chip input:focus-visible + span,
+input[type='range']:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+output {
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+/* show only what applies - pure CSS, the inputs stay in the form (and in FormData) */
+.controls:not(:has(input[name='view'][value='coefficients']:checked)) .channel {
+  display: none;
+}
+
+/* while a new transform is computed */
+:host([busy]) canvas {
+  opacity: 0.6;
+}
+
+/* stats - over the bottom-right corner of the image */
+
+.stats {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 0.9rem;
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  background: color-mix(in srgb, var(--prussian-deep) 75%, transparent);
+  font-size: 0.75rem;
+}
+
+.stats div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.stats dt {
+  color: var(--text-dim);
+}
+
+.stats dd {
+  margin: 0;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}

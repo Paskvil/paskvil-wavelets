@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **milestone 3 done** (weighted global top-N, YCbCr, PSNR, `npm run samples`) - milestone 4 is next
+Status: **milestone 4 done** (`<wavelet-demo>`: views, controls, live update) - milestone 5 (DCT side by side) is next
 
 ## goals
 
@@ -64,7 +64,10 @@ boundaries - document the choice in the code:
 - views: original / reconstructed / error (amplified, signed) / coefficients (subband pyramid, log-scaled magnitude, dropped coefficients greyed)
 - controls: family chips, levels, keep-% slider (log scale - the interesting range is 0.5-10%), wavelet vs DCT side by side
 - a plain `<form>` read in one go, like the bdpt demo - no framework
-- look follows the paskvil design system (`paskvil-design`, installed pinned from GitHub) - theming via custom properties, listed in the README once it exists
+- look follows the paskvil design system (`paskvil-design`, installed pinned from GitHub): its `tokens.css` goes into the shadow root with `:root` -> `:host`, so the token values come from the package, not copied. a host page themes the element by setting the same tokens (`--gold`, `--rule`, ...) on it - page styles beat `:host` rules
+- defaults: 9/7, 5 levels, 1% kept, the compressed view. the coefficient view has its own channel chips (y / cb / cr), hidden in the other views
+- coefficient view: log-scaled importance (`|c| · weight`), kept coefficients never darker than 40% (so every survivor shows), dropped ones dim in the rule colour, 1px lines between subbands
+- measured in Chrome: a keep-slider step ~110-150 ms (incl. the coefficient view), a family / levels change ~470 ms (the image dims meanwhile)
 - the default image is **inlined in the bundle** (decided, Vite `?inline` data URL, ~490 kB) - so the live demo on the project page is one `<script>` + the tag, no asset paths
 
 ## architecture

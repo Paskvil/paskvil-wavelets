@@ -28,6 +28,8 @@ export interface WaveletAnalysis {
 
 export interface Reconstruction {
   readonly image: RgbImage
+  /** Y, Cb, Cr coefficients with the dropped ones zeroed - for the coefficient view */
+  readonly keptCoefficients: readonly Float64Array[]
   /** how many coefficients were kept, in total and per channel */
   readonly kept: {
     readonly total: number
@@ -56,6 +58,7 @@ export function reconstruct(analysis: WaveletAnalysis, count: number): Reconstru
   const [keptY, keptCb, keptCr] = keptPerChannel(order, count, 3)
   return {
     image: fromYCbCr({ y, cb, cr }, size),
+    keptCoefficients: kept,
     kept: { total: keptY + keptCb + keptCr, y: keptY, cb: keptCb, cr: keptCr },
   }
 }

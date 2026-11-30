@@ -1,0 +1,9 @@
+/* dev page only - roughly how paskvil.com frames its content. none of this is in the bundle */
+@import 'paskvil-design/fonts.css';
+@import 'paskvil-design/tokens.css';
+@import 'paskvil-design/base.css';
+@import 'paskvil-design/site.css';
+
+.prose > wavelet-demo {
+  max-width: 50rem;
+}
