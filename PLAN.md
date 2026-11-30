@@ -22,7 +22,8 @@ Status: **planned** - nothing built yet, milestone 1 is next.
 
 - default: Kodak test set image 23 (the parrots), center crop 512×512 - the Kodak set is released for unrestricted use. the commonly used "Lena" image is deliberately *not* used
 - "upload your own": decoded in the browser, center-cropped and downscaled to 512×512 (or the largest size divisible by `2^levels`), never leaves the page
-- colour: convert to YCbCr (the JPEG/JPEG 2000 transform), transform each channel, the same keep-% applies to all three - no chroma subsampling at first, so the comparison stays about the transform
+- colour: convert to YCbCr (the JPEG/JPEG 2000 transform) and transform each channel
+  - **no chroma subsampling** (decided) - it keeps the code and the principle clean; real codecs' subsampling gets a note in the write-up instead
 
 ## wavelets
 
@@ -39,11 +40,14 @@ boundaries: symmetric extension for the CDF family (periodic causes edge artifac
 
 ## compression
 
-- keep the top N% of coefficients by magnitude, across all subbands (a single global threshold), zero the rest
+- keep the top N% of coefficients by magnitude, across all subbands *and all three channels* (one global threshold, decided), zero the rest
+  - per-band / per-channel budgets are rate allocation - an optimization on top, like subsampling, so left out
+  - side effect worth showing: Cb/Cr carry little detail, so the global cutoff drops them first - a bit of what subsampling does, for free. show how the kept coefficients split between Y, Cb and Cr
+  - needs comparable scales: orthonormal wavelet scaling across levels, and YCbCr channels in the same 8-bit range (not strictly orthonormal, close enough - note it)
   - the low-low band is always kept (it's tiny, and dropping it is not what compression does)
   - with orthonormal scaling, magnitude = energy contribution, so "largest coefficients" is the right choice - the 9/7 and 5/3 scalings need a note (they're only near-orthogonal)
 - metrics: PSNR (on RGB, 8-bit), the kept count / ratio; SSIM maybe later
-- DCT side: 8×8 blocks, orthonormal DCT-II, same global top-N% rule over all blocks - the fairest "same budget" comparison without inventing a quantizer
+- DCT side: 8×8 blocks, orthonormal DCT-II, same global top-N% rule over all blocks and channels - the fairest "same budget" comparison without inventing a quantizer
 
 ## UI (`<wavelet-demo>`)
 
