@@ -2,7 +2,7 @@
 
 Wavelet image compression demo in plain TypeScript, shipped as an embeddable bundle (`<wavelet-demo>` custom element).
 
-Status: **v1.0.0** - milestones 1-6 done, README written (milestone 8, repo side). the write-up (project page) and the wiki code walkthrough are next, in their own repos. milestone 7 deferred
+Status: **done (v1.0.0)** - live at https://www.paskvil.com/projects/wavelets/ , code walkthrough at https://wiki.paskvil.com/wavelets/ (linked to the v1.0.0 tag). milestone 7 (entropy estimate) deferred
 
 ## goals
 

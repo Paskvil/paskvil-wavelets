@@ -2,7 +2,7 @@
 
 wavelet image compression in plain TypeScript, as an embeddable `<wavelet-demo>` element - pick a wavelet and how many coefficients to keep, and see the image, the error and the coefficients change as you drag the slider. JPEG's 8×8 DCT can sit next to it, at the same budget
 
-written to be read - readability over speed, no GPU, no frameworks. every lifting step is a short loop that maps line by line onto its formula
+written to be read - readability over speed, no GPU, no frameworks. every lifting step is a short loop that maps line by line onto its formula. the long version, with the demo running live: [paskvil.com/projects/wavelets](https://www.paskvil.com/projects/wavelets/) - and a walk through the code, step by step: [wiki.paskvil.com/wavelets](https://wiki.paskvil.com/wavelets/)
 
 ## embedding
 
